@@ -7,11 +7,14 @@
 
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
     body {
       margin: 0;
       font-family: system-ui, -apple-system, sans-serif;
+      background: #f5f5f5;
     }
     #map {
       height: 100vh;
@@ -30,6 +33,103 @@
       font-weight: 600;
       font-size: 15px;
     }
+    .report-btn {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 14px 28px;
+      border-radius: 50px;
+      font-size: 16px;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(37,99,235,0.4);
+      cursor: pointer;
+    }
+    .report-btn:active {
+      transform: translateX(-50%) scale(0.97);
+    }
+    /* Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal.open {
+      display: flex;
+    }
+    .modal-content {
+      background: white;
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%;
+      max-width: 420px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-content h2 {
+      margin: 0 0 16px 0;
+      font-size: 20px;
+    }
+    label {
+      display: block;
+      margin: 12px 0 4px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    input[type="text"],
+    textarea,
+    input[type="file"] {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 15px;
+      box-sizing: border-box;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 70px;
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .btn {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: #2563eb;
+      color: white;
+    }
+    .btn-secondary {
+      background: #e5e7eb;
+      color: #111;
+    }
+    .status {
+      margin-top: 12px;
+      font-size: 14px;
+      color: #059669;
+      display: none;
+    }
+    .error {
+      color: #dc2626;
+    }
   </style>
 </head>
 <body>
@@ -37,24 +137,183 @@
   <div class="header">PoleWatch – Sutherland Shire</div>
   <div id="map"></div>
 
+  <button class="report-btn" id="openReport">Report a Poster</button>
+
+  <!-- Report Modal -->
+  <div class="modal" id="reportModal">
+    <div class="modal-content">
+      <h2>Report a Poster</h2>
+
+      <label>Photo of the poster *</label>
+      <input type="file" id="photo" accept="image/*" capture="environment" />
+
+      <label>Company / Event name (optional)</label>
+      <input type="text" id="company" placeholder="e.g. Local Gym, Party Night..." />
+
+      <label>Extra notes (optional)</label>
+      <textarea id="notes" placeholder="Any extra details..."></textarea>
+
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="cancelBtn">Cancel</button>
+        <button class="btn btn-primary" id="submitBtn">Submit Report</button>
+      </div>
+
+      <div class="status" id="statusMsg"></div>
+    </div>
+  </div>
+
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <script>
-    // Centre roughly on the middle of Sutherland Shire
+    // ========== SUPABASE CONFIG ==========
+    const SUPABASE_URL = 'https://fqdvdiwaqnjsjysqtlew.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_aR6smGvbszOUTnTNypKuag_tKh0qZwF';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // ========== MAP ==========
     const map = L.map('map').setView([-34.03, 151.08], 12);
 
-    // Free OpenStreetMap tiles
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
-    // Temporary test marker (we'll replace this with real reports later)
-    L.marker([-34.03, 151.08])
-      .addTo(map)
-      .bindPopup('Sutherland Shire – PoleWatch coming soon');
-  </script>
+    // Load existing reports
+    async function loadReports() {
+      const { data, error } = await supabase
+        .from('reports')
+        .select('*')
+        .in('status', ['open', 'removed']);
 
+      if (error) {
+        console.error('Error loading reports:', error);
+        return;
+      }
+
+      data.forEach(report => {
+        const marker = L.marker([report.latitude, report.longitude]).addTo(map);
+        let popup = `<strong>${report.company_name || 'Unknown poster'}</strong><br>`;
+        if (report.photo_url) {
+          popup += `<img src="${report.photo_url}" style="max-width:180px;margin:6px 0;border-radius:6px;"><br>`;
+        }
+        popup += `Status: ${report.status}<br>`;
+        if (report.notes) popup += `${report.notes}`;
+        marker.bindPopup(popup);
+      });
+    }
+
+    loadReports();
+
+    // ========== REPORT FORM ==========
+    const modal = document.getElementById('reportModal');
+    const openBtn = document.getElementById('openReport');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const submitBtn = document.getElementById('submitBtn');
+    const statusMsg = document.getElementById('statusMsg');
+
+    openBtn.addEventListener('click', () => {
+      modal.classList.add('open');
+      statusMsg.style.display = 'none';
+    });
+
+    cancelBtn.addEventListener('click', () => {
+      modal.classList.remove('open');
+    });
+
+    submitBtn.addEventListener('click', async () => {
+      const photoInput = document.getElementById('photo');
+      const company = document.getElementById('company').value.trim();
+      const notes = document.getElementById('notes').value.trim();
+
+      if (!photoInput.files || photoInput.files.length === 0) {
+        statusMsg.textContent = 'Please take or choose a photo.';
+        statusMsg.className = 'status error';
+        statusMsg.style.display = 'block';
+        return;
+      }
+
+      statusMsg.textContent = 'Getting your location...';
+      statusMsg.className = 'status';
+      statusMsg.style.display = 'block';
+      submitBtn.disabled = true;
+
+      // Get current location
+      if (!navigator.geolocation) {
+        statusMsg.textContent = 'Geolocation is not supported by your browser.';
+        statusMsg.className = 'status error';
+        submitBtn.disabled = false;
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(async (position) => {
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+
+        try {
+          statusMsg.textContent = 'Uploading photo...';
+
+          // Upload photo
+          const file = photoInput.files[0];
+          const fileName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
+          
+          const { error: uploadError } = await supabase.storage
+            .from('posters')
+            .upload(fileName, file);
+
+          if (uploadError) throw uploadError;
+
+          // Get public URL
+          const { data: urlData } = supabase.storage
+            .from('posters')
+            .getPublicUrl(fileName);
+
+          const photoUrl = urlData.publicUrl;
+
+          statusMsg.textContent = 'Saving report...';
+
+          // Insert into database
+          const { error: insertError } = await supabase
+            .from('reports')
+            .insert({
+              latitude: lat,
+              longitude: lng,
+              photo_url: photoUrl,
+              company_name: company || null,
+              notes: notes || null,
+              status: 'pending'
+            });
+
+          if (insertError) throw insertError;
+
+          statusMsg.textContent = 'Report submitted successfully! Thank you.';
+          statusMsg.className = 'status';
+          
+          // Reset form
+          photoInput.value = '';
+          document.getElementById('company').value = '';
+          document.getElementById('notes').value = '';
+
+          setTimeout(() => {
+            modal.classList.remove('open');
+            submitBtn.disabled = false;
+          }, 1800);
+
+        } catch (err) {
+          console.error(err);
+          statusMsg.textContent = 'Error: ' + (err.message || 'Something went wrong');
+          statusMsg.className = 'status error';
+          submitBtn.disabled = false;
+        }
+      }, (err) => {
+        statusMsg.textContent = 'Could not get your location. Please enable location services.';
+        statusMsg.className = 'status error';
+        submitBtn.disabled = false;
+      }, {
+        enableHighAccuracy: true,
+        timeout: 10000
+      });
+    });
+  </script>
 </body>
 </html>
