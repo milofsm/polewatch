@@ -85,8 +85,16 @@
       max-height: 90vh;
       overflow-y: auto;
     }
-    .modal-content h2 { margin: 0 0 16px 0; font-size: 20px; }
-    label { display: block; margin: 12px 0 4px; font-size: 14px; font-weight: 500; }
+    .modal-content h2 {
+      margin: 0 0 16px 0;
+      font-size: 20px;
+    }
+    label {
+      display: block;
+      margin: 12px 0 4px;
+      font-size: 14px;
+      font-weight: 500;
+    }
     input, textarea {
       width: 100%;
       padding: 10px;
@@ -95,7 +103,10 @@
       font-size: 15px;
       box-sizing: border-box;
     }
-    textarea { min-height: 70px; resize: vertical; }
+    textarea {
+      min-height: 70px;
+      resize: vertical;
+    }
     .location-set {
       background: #f0f9ff;
       border: 1px solid #bae6fd;
@@ -106,7 +117,11 @@
       margin-top: 8px;
       display: none;
     }
-    .btn-row { display: flex; gap: 10px; margin-top: 20px; }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
     .btn {
       flex: 1;
       padding: 12px;
@@ -116,8 +131,14 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .btn-primary { background: #2563eb; color: white; }
-    .btn-secondary { background: #e5e7eb; color: #111; }
+    .btn-primary {
+      background: #2563eb;
+      color: white;
+    }
+    .btn-secondary {
+      background: #e5e7eb;
+      color: #111;
+    }
     .btn-outline {
       width: 100%;
       margin-top: 12px;
@@ -129,8 +150,24 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .status { margin-top: 12px; font-size: 14px; color: #059669; display: none; }
-    .error { color: #dc2626; }
+    .status {
+      margin-top: 12px;
+      font-size: 14px;
+      color: #059669;
+      display: none;
+    }
+    .error {
+      color: #dc2626;
+    }
+
+    /* Better popup styling */
+    .leaflet-popup-content {
+      margin: 10px 12px;
+      line-height: 1.4;
+    }
+    .leaflet-popup-content img {
+      max-width: 100%;
+    }
   </style>
 </head>
 <body>
@@ -140,6 +177,7 @@
   <div class="pick-banner" id="pickBanner">Tap the map to set the location</div>
   <button class="report-btn" id="openReport">Report a Poster</button>
 
+  <!-- Report Modal -->
   <div class="modal" id="reportModal">
     <div class="modal-content">
       <h2>Report a Poster</h2>
@@ -201,12 +239,18 @@
       if (data) {
         data.forEach(function(report) {
           const marker = L.marker([report.latitude, report.longitude]).addTo(map);
-          let html = '<strong>' + (report.company_name || 'Unknown poster') + '</strong><br>';
+
+          let html = '<div style="max-width:220px;">';
+          html += '<strong>' + (report.company_name || 'Unknown poster') + '</strong><br>';
           if (report.photo_url) {
-            html += '<img src="' + report.photo_url + '" style="max-width:180px;margin:6px 0;border-radius:6px;"><br>';
+            html += '<img src="' + report.photo_url + '" style="width:100%;max-height:160px;object-fit:cover;margin:8px 0;border-radius:6px;display:block;">';
           }
-          html += 'Status: ' + report.status;
-          if (report.notes) html += '<br>' + report.notes;
+          html += '<div style="font-size:12px;color:#555;">Status: ' + report.status + '</div>';
+          if (report.notes) {
+            html += '<div style="font-size:12px;margin-top:4px;">' + report.notes + '</div>';
+          }
+          html += '</div>';
+
           marker.bindPopup(html);
         });
       }
@@ -285,7 +329,6 @@
       statusMsg.className = 'status';
       submitBtn.disabled = true;
 
-      // Use pinned location or GPS
       if (pickedLat !== null) {
         await doSubmit(pickedLat, pickedLng);
       } else {
