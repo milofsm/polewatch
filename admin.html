@@ -81,6 +81,13 @@
       margin: 4px 0;
       white-space: pre-wrap;
     }
+    .meta a {
+      color: #2563eb;
+      text-decoration: none;
+    }
+    .meta a:hover {
+      text-decoration: underline;
+    }
     .empty {
       text-align: center;
       padding: 40px 20px;
@@ -101,12 +108,28 @@
       gap: 8px;
       margin-bottom: 16px;
     }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid #d1d5db;
+      padding-bottom: 8px;
+    }
+    .tab-btn {
+      background: #e5e7eb;
+      color: #374151;
+      margin: 0;
+    }
+    .tab-btn.active {
+      background: #2563eb;
+      color: white;
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <h1>PoleWatch Admin</h1>
-    <div class="subtitle">Moderate pending poster reports</div>
+    <div class="subtitle">Moderate pending poster reports and view sponsor inquiries</div>
 
     <div class="login-box" id="loginBox">
       <label for="email">Admin email</label>
@@ -125,7 +148,14 @@
         </div>
         <button class="btn-secondary" id="logoutBtn">Sign out</button>
       </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" id="tabReports">Pending Reports</button>
+        <button class="tab-btn" id="tabSponsors">Sponsor Inquiries</button>
+      </div>
+
       <div id="reportsList"></div>
+      <div id="sponsorsList" class="hidden"></div>
     </div>
   </div>
 
@@ -141,19 +171,39 @@
     const emailInput = document.getElementById('email');
     const passwordInput = document.getElementById('password');
 
+    const tabReports = document.getElementById('tabReports');
+    const tabSponsors = document.getElementById('tabSponsors');
+    const reportsList = document.getElementById('reportsList');
+    const sponsorsList = document.getElementById('sponsorsList');
+    let activeTab = 'reports';
+
     function showAdmin() {
       loginBox.classList.add('hidden');
       adminContent.classList.remove('hidden');
-      loadPending();
+      loadActiveTab();
     }
 
-    function showLogin() {
+    function showLogin(message) {
       adminContent.classList.add('hidden');
       loginBox.classList.remove('hidden');
       passwordInput.value = '';
+      if (message) loginError.textContent = message;
     }
 
-    // Check if already signed in
+    function handleAuthError(error) {
+      if (error && (error.status === 401 || /jwt|expired|not authorized/i.test(error.message || ''))) {
+        showLogin('Your session expired. Please sign in again.');
+        return true;
+      }
+      return false;
+    }
+
+    supabaseClient.auth.onAuthStateChange(function(event) {
+      if (event === 'SIGNED_OUT') {
+        showLogin();
+      }
+    });
+
     (async function init() {
       const { data: { session } } = await supabaseClient.auth.getSession();
       if (session) showAdmin();
@@ -194,23 +244,56 @@
       showLogin();
     };
 
-    function addMetaRow(parent, label, value) {
+    function switchTab(tab) {
+      activeTab = tab;
+      if (tab === 'reports') {
+        tabReports.classList.add('active');
+        tabSponsors.classList.remove('active');
+        reportsList.classList.remove('hidden');
+        sponsorsList.classList.add('hidden');
+        loadPending();
+      } else {
+        tabSponsors.classList.add('active');
+        tabReports.classList.remove('active');
+        sponsorsList.classList.remove('hidden');
+        reportsList.classList.add('hidden');
+        loadSponsors();
+      }
+    }
+
+    function loadActiveTab() {
+      if (activeTab === 'reports') loadPending();
+      else loadSponsors();
+    }
+
+    tabReports.onclick = function() { switchTab('reports'); };
+    tabSponsors.onclick = function() { switchTab('sponsors'); };
+    document.getElementById('refreshBtn').onclick = loadActiveTab;
+
+    function addMetaRow(parent, label, value, href) {
       const row = document.createElement('div');
       row.className = 'meta';
       const strong = document.createElement('strong');
       strong.textContent = label + ': ';
       row.appendChild(strong);
-      row.appendChild(document.createTextNode(value));
+      if (href) {
+        const link = document.createElement('a');
+        link.href = href;
+        link.textContent = value;
+        row.appendChild(link);
+      } else {
+        row.appendChild(document.createTextNode(value));
+      }
       parent.appendChild(row);
     }
 
+    // --- PENDING REPORTS ---
     async function loadPending() {
-      const list = document.getElementById('reportsList');
-      list.textContent = '';
+      reportsList.textContent = '';
       const loading = document.createElement('div');
       loading.className = 'empty';
       loading.textContent = 'Loading...';
-      list.appendChild(loading);
+      reportsList.appendChild(loading);
 
       const { data, error } = await supabaseClient
         .from('reports')
@@ -218,13 +301,14 @@
         .eq('status', 'pending')
         .order('created_at', { ascending: false });
 
-      list.textContent = '';
+      reportsList.textContent = '';
 
       if (error) {
+        if (handleAuthError(error)) return;
         const errDiv = document.createElement('div');
         errDiv.className = 'empty';
         errDiv.textContent = 'Error loading reports: ' + error.message;
-        list.appendChild(errDiv);
+        reportsList.appendChild(errDiv);
         return;
       }
 
@@ -232,7 +316,7 @@
         const empty = document.createElement('div');
         empty.className = 'empty';
         empty.textContent = 'No pending reports 🎉';
-        list.appendChild(empty);
+        reportsList.appendChild(empty);
         return;
       }
 
@@ -248,9 +332,12 @@
           card.appendChild(img);
         }
 
+        const latText = typeof report.latitude === 'number' ? report.latitude.toFixed(5) : '—';
+        const lngText = typeof report.longitude === 'number' ? report.longitude.toFixed(5) : '—';
+
         addMetaRow(card, 'Company', report.company_name || '—');
         addMetaRow(card, 'Notes', report.notes || '—');
-        addMetaRow(card, 'Location', report.latitude.toFixed(5) + ', ' + report.longitude.toFixed(5));
+        addMetaRow(card, 'Location', latText + ', ' + lngText);
         addMetaRow(card, 'Submitted', new Date(report.created_at).toLocaleString());
 
         const actions = document.createElement('div');
@@ -276,7 +363,7 @@
         actions.appendChild(deleteBtn);
         card.appendChild(actions);
 
-        list.appendChild(card);
+        reportsList.appendChild(card);
       });
     }
 
@@ -290,12 +377,13 @@
         .eq('id', id);
 
       if (error) {
+        if (handleAuthError(error)) return;
         alert('Error: ' + error.message);
         btn.disabled = false;
         btn.textContent = defaultLabel;
         return;
       }
-      removeCard(id);
+      removeCard('report-' + id, reportsList, 'No pending reports 🎉');
     }
 
     async function deleteReport(id, photoUrl, btn) {
@@ -304,10 +392,12 @@
       btn.disabled = true;
       btn.textContent = 'Deleting...';
 
-      if (photoUrl) {
+      if (photoUrl && photoUrl.startsWith(SUPABASE_URL)) {
         try {
           const fileName = decodeURIComponent(photoUrl.split('/').pop().split('?')[0]);
-          await supabaseClient.storage.from('posters').remove([fileName]);
+          if (fileName) {
+            await supabaseClient.storage.from('posters').remove([fileName]);
+          }
         } catch (e) {
           console.warn('Could not delete photo:', e);
         }
@@ -319,28 +409,114 @@
         .eq('id', id);
 
       if (error) {
+        if (handleAuthError(error)) return;
         alert('Error: ' + error.message);
         btn.disabled = false;
         btn.textContent = 'Delete';
         return;
       }
-      removeCard(id);
+      removeCard('report-' + id, reportsList, 'No pending reports 🎉');
     }
 
-    function removeCard(id) {
-      const card = document.getElementById('report-' + id);
-      if (card) card.remove();
+    // --- SPONSOR INQUIRIES ---
+    async function loadSponsors() {
+      sponsorsList.textContent = '';
+      const loading = document.createElement('div');
+      loading.className = 'empty';
+      loading.textContent = 'Loading...';
+      sponsorsList.appendChild(loading);
 
-      const list = document.getElementById('reportsList');
-      if (list.children.length === 0) {
+      const { data, error } = await supabaseClient
+        .from('sponsors')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      sponsorsList.textContent = '';
+
+      if (error) {
+        if (handleAuthError(error)) return;
+        const errDiv = document.createElement('div');
+        errDiv.className = 'empty';
+        errDiv.textContent = 'Error loading inquiries: ' + error.message;
+        sponsorsList.appendChild(errDiv);
+        return;
+      }
+
+      if (!data || data.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'empty';
-        empty.textContent = 'No pending reports 🎉';
-        list.appendChild(empty);
+        empty.textContent = 'No sponsor inquiries yet.';
+        sponsorsList.appendChild(empty);
+        return;
       }
+
+      data.forEach(function(sponsor) {
+        const card = document.createElement('div');
+        card.className = 'report-card';
+        card.id = 'sponsor-' + sponsor.id;
+
+        const heading = document.createElement('div');
+        heading.style.cssText = 'font-size:16px;font-weight:700;margin-bottom:8px;color:#0f172a;';
+        heading.textContent = sponsor.business_name || 'Unnamed business';
+        card.appendChild(heading);
+
+        addMetaRow(card, 'Contact', sponsor.contact_name || '—');
+        if (sponsor.email) {
+          addMetaRow(card, 'Email', sponsor.email, 'mailto:' + sponsor.email);
+        }
+        if (sponsor.phone) {
+          addMetaRow(card, 'Phone', sponsor.phone, 'tel:' + sponsor.phone.replace(/\s+/g, ''));
+        }
+        addMetaRow(card, 'Message', sponsor.message || '—');
+        addMetaRow(card, 'Submitted', new Date(sponsor.created_at).toLocaleString());
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'btn-delete';
+        deleteBtn.textContent = 'Delete';
+        deleteBtn.onclick = function() { deleteSponsor(sponsor.id, deleteBtn); };
+
+        actions.appendChild(deleteBtn);
+        card.appendChild(actions);
+
+        sponsorsList.appendChild(card);
+      });
     }
 
-    document.getElementById('refreshBtn').onclick = loadPending;
+    async function deleteSponsor(id, btn) {
+      if (!confirm('Permanently delete this sponsor inquiry?')) return;
+
+      btn.disabled = true;
+      btn.textContent = 'Deleting...';
+
+      const { error } = await supabaseClient
+        .from('sponsors')
+        .delete()
+        .eq('id', id);
+
+      if (error) {
+        if (handleAuthError(error)) return;
+        alert('Error: ' + error.message);
+        btn.disabled = false;
+        btn.textContent = 'Delete';
+        return;
+      }
+      removeCard('sponsor-' + id, sponsorsList, 'No sponsor inquiries yet.');
+    }
+
+    function removeCard(cardId, listEl, emptyMessage) {
+      const card = document.getElementById(cardId);
+      if (card) card.remove();
+
+      if (listEl.children.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = emptyMessage;
+        listEl.appendChild(empty);
+      }
+    }
   </script>
 </body>
 </html>
