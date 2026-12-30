@@ -293,7 +293,7 @@
       cursor: pointer;
     }
 
-    /* Report modal */
+    /* Modals */
     .modal {
       display: none;
       position: fixed;
@@ -461,10 +461,10 @@
     </p>
 
     <div style="margin-top:16px;padding-top:14px;border-top:1px solid #e2e8f0;text-align:center;">
-      <a href="mailto:YOUR_EMAIL_HERE?subject=PoleWatch%20Community%20Sponsor"
-         style="font-size:13px;color:#64748b;text-decoration:underline;">
+      <button type="button" id="openSponsorBtn"
+         style="background:none;border:none;padding:4px 8px;font-size:13px;color:#2563eb;text-decoration:underline;cursor:pointer;font-family:inherit;">
         Support PoleWatch — Become a Shire Community Sponsor
-      </a>
+      </button>
     </div>
 
     <button class="sheet-close" id="closeSheet">Got it</button>
@@ -493,6 +493,38 @@
       </div>
 
       <div class="status" id="statusMsg"></div>
+    </div>
+  </div>
+
+  <!-- Sponsor Modal -->
+  <div class="modal" id="sponsorModal">
+    <div class="modal-content">
+      <h2>Become a Community Sponsor</h2>
+      <p style="font-size:13px;color:#4b5563;margin:0 0 12px 0;">
+        Interested in supporting PoleWatch and featuring your local business? Leave your details below and we'll be in touch.
+      </p>
+
+      <label for="sponsorBusiness">Business / Organisation name *</label>
+      <input type="text" id="sponsorBusiness" placeholder="e.g. Cronulla Coffee Co.">
+
+      <label for="sponsorContact">Your name *</label>
+      <input type="text" id="sponsorContact" placeholder="e.g. Alex Smith">
+
+      <label for="sponsorEmail">Email address *</label>
+      <input type="email" id="sponsorEmail" placeholder="you@business.com.au">
+
+      <label for="sponsorPhone">Phone (optional)</label>
+      <input type="tel" id="sponsorPhone" placeholder="e.g. 0400 000 000">
+
+      <label for="sponsorMessage">Message (optional)</label>
+      <textarea id="sponsorMessage" placeholder="Tell us a bit about your business..."></textarea>
+
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="cancelSponsorBtn">Cancel</button>
+        <button class="btn btn-primary" id="submitSponsorBtn">Send Inquiry</button>
+      </div>
+
+      <div class="status" id="sponsorStatusMsg"></div>
     </div>
   </div>
 
@@ -982,10 +1014,82 @@
         }
       }
     };
+
+    // Sponsor inquiry form
+    const sponsorModal = document.getElementById('sponsorModal');
+    const openSponsorBtn = document.getElementById('openSponsorBtn');
+    const cancelSponsorBtn = document.getElementById('cancelSponsorBtn');
+    const submitSponsorBtn = document.getElementById('submitSponsorBtn');
+    const sponsorStatusMsg = document.getElementById('sponsorStatusMsg');
+
+    openSponsorBtn.onclick = function() {
+      closeSheet();
+      sponsorStatusMsg.style.display = 'none';
+      sponsorModal.classList.add('open');
+    };
+
+    cancelSponsorBtn.onclick = function() {
+      sponsorModal.classList.remove('open');
+      submitSponsorBtn.disabled = false;
+    };
+
+    sponsorModal.onclick = function(e) {
+      if (e.target === sponsorModal && !submitSponsorBtn.disabled) {
+        sponsorModal.classList.remove('open');
+      }
+    };
+
+    submitSponsorBtn.onclick = async function() {
+      const business = document.getElementById('sponsorBusiness').value.trim();
+      const contact = document.getElementById('sponsorContact').value.trim();
+      const email = document.getElementById('sponsorEmail').value.trim();
+      const phone = document.getElementById('sponsorPhone').value.trim();
+      const message = document.getElementById('sponsorMessage').value.trim();
+
+      if (!business || !contact || !email) {
+        sponsorStatusMsg.textContent = 'Please fill in business name, your name, and email.';
+        sponsorStatusMsg.className = 'status error';
+        sponsorStatusMsg.style.display = 'block';
+        return;
+      }
+
+      sponsorStatusMsg.style.display = 'block';
+      sponsorStatusMsg.className = 'status';
+      sponsorStatusMsg.textContent = 'Sending inquiry...';
+      submitSponsorBtn.disabled = true;
+
+      try {
+        const { error } = await supabaseClient.from('sponsors').insert({
+          business_name: business,
+          contact_name: contact,
+          email: email,
+          phone: phone || null,
+          message: message || null
+        });
+        if (error) throw error;
+
+        sponsorStatusMsg.textContent = 'Thanks! Your inquiry has been received.';
+        document.getElementById('sponsorBusiness').value = '';
+        document.getElementById('sponsorContact').value = '';
+        document.getElementById('sponsorEmail').value = '';
+        document.getElementById('sponsorPhone').value = '';
+        document.getElementById('sponsorMessage').value = '';
+
+        setTimeout(function() {
+          sponsorModal.classList.remove('open');
+          submitSponsorBtn.disabled = false;
+        }, 1600);
+      } catch (err) {
+        console.error(err);
+        sponsorStatusMsg.textContent = 'Error: ' + (err.message || 'Could not send inquiry.');
+        sponsorStatusMsg.className = 'status error';
+        submitSponsorBtn.disabled = false;
+      }
+    };
   </script>
 
   <!-- Cloudflare Web Analytics -->
-  <script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "af828e9082bd46f6b71d981f6184aad3"}'></script>
+  <script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "YOUR_CLOUDFLARE_TOKEN"}'></script>
   <!-- End Cloudflare Web Analytics -->
 
 </body>
