@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoleWatch Admin</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f3f4f6;
+      margin: 0;
+      padding: 20px;
+      color: #111;
+    }
+    .container {
+      max-width: 700px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 22px;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      color: #6b7280;
+      margin-bottom: 24px;
+      font-size: 14px;
+    }
+    .login-box, .report-card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    input[type="password"] {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 16px;
+      box-sizing: border-box;
+      margin-bottom: 12px;
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .btn-approve {
+      background: #059669;
+      margin-right: 8px;
+    }
+    .btn-reject {
+      background: #dc2626;
+    }
+    .report-card img {
+      max-width: 100%;
+      border-radius: 8px;
+      margin: 10px 0;
+    }
+    .meta {
+      font-size: 13px;
+      color: #6b7280;
+      margin: 4px 0;
+    }
+    .empty {
+      text-align: center;
+      padding: 40px 20px;
+      color: #6b7280;
+    }
+    .error {
+      color: #dc2626;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+    .hidden {
+      display: none;
+    }
+    .actions {
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>PoleWatch Admin</h1>
+    <div class="subtitle">Moderate pending poster reports</div>
+
+    <!-- Login -->
+    <div class="login-box" id="loginBox">
+      <label>Admin password</label>
+      <input type="password" id="password" placeholder="Enter password" />
+      <button id="loginBtn">Login</button>
+      <div class="error" id="loginError"></div>
+    </div>
+
+    <!-- Reports list -->
+    <div id="adminContent" class="hidden">
+      <div style="margin-bottom: 16px;">
+        <button id="refreshBtn">Refresh list</button>
+        <a href="/" style="margin-left: 12px; font-size: 14px;">← Back to map</a>
+      </div>
+      <div id="reportsList"></div>
+    </div>
+  </div>
+
+  <script>
+    // ========== CONFIG ==========
+    const SUPABASE_URL = 'https://fqdvdiwaqnjsjysqtlew.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_aR6smGvbszOUTnTNypKuag_tKh0qZwF';
+    const ADMIN_PASSWORD = 'polewatch2026';   // ← Change this to your own password
+
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // ========== LOGIN ==========
+    const loginBox = document.getElementById('loginBox');
+    const adminContent = document.getElementById('adminContent');
+    const loginError = document.getElementById('loginError');
+
+    document.getElementById('loginBtn').onclick = function() {
+      const entered = document.getElementById('password').value;
+      if (entered === ADMIN_PASSWORD) {
+        loginBox.classList.add('hidden');
+        adminContent.classList.remove('hidden');
+        loadPending();
+      } else {
+        loginError.textContent = 'Incorrect password';
+      }
+    };
+
+    // Also allow Enter key
+    document.getElementById('password').addEventListener('keyup', function(e) {
+      if (e.key === 'Enter') document.getElementById('loginBtn').click();
+    });
+
+    // ========== LOAD PENDING REPORTS ==========
+    async function loadPending() {
+      const list = document.getElementById('reportsList');
+      list.innerHTML = '<div class="empty">Loading...</div>';
+
+      const { data, error } = await supabaseClient
+        .from('reports')
+        .select('*')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        list.innerHTML = '<div class="empty">Error loading reports</div>';
+        console.error(error);
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        list.innerHTML = '<div class="empty">No pending reports 🎉</div>';
+        return;
+      }
+
+      list.innerHTML = '';
+      data.forEach(function(report) {
+        const card = document.createElement('div');
+        card.className = 'report-card';
+        card.id = 'report-' + report.id;
+
+        let html = '';
+        if (report.photo_url) {
+          html += '<img src="' + report.photo_url + '" alt="Poster photo">';
+        }
+        html += '<div class="meta"><strong>Company:</strong> ' + (report.company_name || '—') + '</div>';
+        html += '<div class="meta"><strong>Notes:</strong> ' + (report.notes || '—') + '</div>';
+        html += '<div class="meta"><strong>Location:</strong> ' + report.latitude.toFixed(5) + ', ' + report.longitude.toFixed(5) + '</div>';
+        html += '<div class="meta"><strong>Submitted:</strong> ' + new Date(report.created_at).toLocaleString() + '</div>';
+        html += '<div class="actions">';
+        html += '<button class="btn-approve" onclick="approve(\'' + report.id + '\')">Approve</button>';
+        html += '<button class="btn-reject" onclick="reject(\'' + report.id + '\')">Reject / Remove</button>';
+        html += '</div>';
+
+        card.innerHTML = html;
+        list.appendChild(card);
+      });
+    }
+
+    // ========== ACTIONS ==========
+    async function approve(id) {
+      const btn = event.target;
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      const { error } = await supabaseClient
+        .from('reports')
+        .update({ status: 'open' })
+        .eq('id', id);
+
+      if (error) {
+        alert('Error: ' + error.message);
+        btn.disabled = false;
+        btn.textContent = 'Approve';
+        return;
+      }
+
+      // Remove card from list
+      const card = document.getElementById('report-' + id);
+      if (card) card.remove();
+
+      // Check if list is empty
+      if (document.getElementById('reportsList').children.length === 0) {
+        document.getElementById('reportsList').innerHTML = '<div class="empty">No pending reports 🎉</div>';
+      }
+    }
+
+    async function reject(id) {
+      const btn = event.target;
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      const { error } = await supabaseClient
+        .from('reports')
+        .update({ status: 'removed' })
+        .eq('id', id);
+
+      if (error) {
+        alert('Error: ' + error.message);
+        btn.disabled = false;
+        btn.textContent = 'Reject / Remove';
+        return;
+      }
+
+      const card = document.getElementById('report-' + id);
+      if (card) card.remove();
+
+      if (document.getElementById('reportsList').children.length === 0) {
+        document.getElementById('reportsList').innerHTML = '<div class="empty">No pending reports 🎉</div>';
+      }
+    }
+
+    document.getElementById('refreshBtn').onclick = loadPending;
+  </script>
+</body>
+</html>
