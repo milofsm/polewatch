@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>PoleWatch – Sutherland Shire</title>
 
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
   <style>
     html, body {
@@ -18,8 +18,6 @@
       position: absolute;
       top: 0;
       bottom: 0;
-      left: 0;
-      right: 0;
       width: 100%;
       height: 100%;
       z-index: 1;
@@ -53,7 +51,7 @@
       box-shadow: 0 4px 12px rgba(37,99,235,0.4);
       cursor: pointer;
     }
-    .pick-mode-banner {
+    .pick-banner {
       position: absolute;
       top: 60px;
       left: 50%;
@@ -61,13 +59,11 @@
       z-index: 1000;
       background: #1e40af;
       color: white;
-      padding: 10px 18px;
+      padding: 10px 16px;
       border-radius: 8px;
       font-size: 14px;
-      font-weight: 500;
       display: none;
       text-align: center;
-      max-width: 90%;
     }
     .modal {
       display: none;
@@ -79,9 +75,7 @@
       justify-content: center;
       padding: 16px;
     }
-    .modal.open {
-      display: flex;
-    }
+    .modal.open { display: flex; }
     .modal-content {
       background: white;
       border-radius: 16px;
@@ -91,19 +85,9 @@
       max-height: 90vh;
       overflow-y: auto;
     }
-    .modal-content h2 {
-      margin: 0 0 16px 0;
-      font-size: 20px;
-    }
-    label {
-      display: block;
-      margin: 12px 0 4px;
-      font-size: 14px;
-      font-weight: 500;
-    }
-    input[type="text"],
-    textarea,
-    input[type="file"] {
+    .modal-content h2 { margin: 0 0 16px 0; font-size: 20px; }
+    label { display: block; margin: 12px 0 4px; font-size: 14px; font-weight: 500; }
+    input, textarea {
       width: 100%;
       padding: 10px;
       border: 1px solid #d1d5db;
@@ -111,25 +95,18 @@
       font-size: 15px;
       box-sizing: border-box;
     }
-    textarea {
-      resize: vertical;
-      min-height: 70px;
-    }
-    .location-info {
+    textarea { min-height: 70px; resize: vertical; }
+    .location-set {
       background: #f0f9ff;
       border: 1px solid #bae6fd;
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 13px;
       color: #0369a1;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
       margin-top: 8px;
       display: none;
     }
-    .btn-row {
-      display: flex;
-      gap: 10px;
-      margin-top: 20px;
-    }
+    .btn-row { display: flex; gap: 10px; margin-top: 20px; }
     .btn {
       flex: 1;
       padding: 12px;
@@ -139,55 +116,45 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .btn-primary {
-      background: #2563eb;
-      color: white;
-    }
-    .btn-secondary {
-      background: #e5e7eb;
-      color: #111;
-    }
+    .btn-primary { background: #2563eb; color: white; }
+    .btn-secondary { background: #e5e7eb; color: #111; }
     .btn-outline {
+      width: 100%;
+      margin-top: 12px;
       background: white;
       color: #2563eb;
       border: 2px solid #2563eb;
-      margin-top: 12px;
-      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
     }
-    .status {
-      margin-top: 12px;
-      font-size: 14px;
-      color: #059669;
-      display: none;
-    }
-    .error {
-      color: #dc2626;
-    }
+    .status { margin-top: 12px; font-size: 14px; color: #059669; display: none; }
+    .error { color: #dc2626; }
   </style>
 </head>
 <body>
 
   <div class="header">PoleWatch – Sutherland Shire</div>
   <div id="map"></div>
-  <div class="pick-mode-banner" id="pickBanner">Tap the map to set the poster location</div>
+  <div class="pick-banner" id="pickBanner">Tap the map to set the location</div>
   <button class="report-btn" id="openReport">Report a Poster</button>
 
-  <!-- Report Modal -->
   <div class="modal" id="reportModal">
     <div class="modal-content">
       <h2>Report a Poster</h2>
 
       <label>Photo of the poster *</label>
-      <input type="file" id="photo" accept="image/*" capture="environment" />
+      <input type="file" id="photo" accept="image/*" capture="environment">
 
       <label>Company / Event name (optional)</label>
-      <input type="text" id="company" placeholder="e.g. Local Gym, Party Night..." />
+      <input type="text" id="company" placeholder="e.g. Local Gym...">
 
       <label>Extra notes (optional)</label>
       <textarea id="notes" placeholder="Any extra details..."></textarea>
 
-      <button class="btn btn-outline" id="pickLocationBtn">Choose location on map</button>
-      <div class="location-info" id="locationInfo">Location set on map ✓</div>
+      <button class="btn-outline" id="pickLocationBtn">Choose location on map</button>
+      <div class="location-set" id="locationSet">Location set on map ✓</div>
 
       <div class="btn-row">
         <button class="btn btn-secondary" id="cancelBtn">Cancel</button>
@@ -198,126 +165,111 @@
     </div>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <script>
-    // ========== SUPABASE ==========
+    // Supabase
     const SUPABASE_URL = 'https://fqdvdiwaqnjsjysqtlew.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_aR6smGvbszOUTnTNypKuag_tKh0qZwF';
-    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    // ========== STATE ==========
+    // State
     let pickedLat = null;
     let pickedLng = null;
     let tempMarker = null;
-    let isPickingLocation = false;
+    let isPicking = false;
 
-    // ========== MAP ==========
+    // Map
     const map = L.map('map').setView([-34.033, 151.08], 12);
-
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap'
     }).addTo(map);
 
-    setTimeout(() => map.invalidateSize(), 300);
+    setTimeout(function() {
+      map.invalidateSize();
+    }, 400);
 
-    // Load existing reports
+    // Load reports
     async function loadReports() {
       const { data, error } = await supabaseClient
         .from('reports')
         .select('*')
         .in('status', ['open', 'removed']);
 
-      if (error) {
-        console.error(error);
-        return;
-      }
-
       if (data) {
-        data.forEach(report => {
+        data.forEach(function(report) {
           const marker = L.marker([report.latitude, report.longitude]).addTo(map);
-          let popup = `<strong>${report.company_name || 'Unknown poster'}</strong><br>`;
+          let html = '<strong>' + (report.company_name || 'Unknown poster') + '</strong><br>';
           if (report.photo_url) {
-            popup += `<img src="${report.photo_url}" style="max-width:180px;margin:6px 0;border-radius:6px;"><br>`;
+            html += '<img src="' + report.photo_url + '" style="max-width:180px;margin:6px 0;border-radius:6px;"><br>';
           }
-          popup += `Status: ${report.status}`;
-          if (report.notes) popup += `<br>${report.notes}`;
-          marker.bindPopup(popup);
+          html += 'Status: ' + report.status;
+          if (report.notes) html += '<br>' + report.notes;
+          marker.bindPopup(html);
         });
       }
     }
     loadReports();
 
-    // ========== UI ELEMENTS ==========
+    // Elements
     const modal = document.getElementById('reportModal');
     const openBtn = document.getElementById('openReport');
     const cancelBtn = document.getElementById('cancelBtn');
     const submitBtn = document.getElementById('submitBtn');
     const statusMsg = document.getElementById('statusMsg');
-    const pickLocationBtn = document.getElementById('pickLocationBtn');
-    const locationInfo = document.getElementById('locationInfo');
+    const pickBtn = document.getElementById('pickLocationBtn');
+    const locationSet = document.getElementById('locationSet');
     const pickBanner = document.getElementById('pickBanner');
 
-    // Open form
-    openBtn.addEventListener('click', () => {
+    openBtn.onclick = function() {
       modal.classList.add('open');
       statusMsg.style.display = 'none';
-    });
+    };
 
-    // Cancel
-    cancelBtn.addEventListener('click', () => {
+    cancelBtn.onclick = function() {
       modal.classList.remove('open');
-      resetPickedLocation();
-    });
+      resetLocation();
+    };
 
-    // Start picking location on map
-    pickLocationBtn.addEventListener('click', () => {
+    pickBtn.onclick = function() {
       modal.classList.remove('open');
-      isPickingLocation = true;
+      isPicking = true;
       pickBanner.style.display = 'block';
       openBtn.style.display = 'none';
-    });
+    };
 
-    // Handle map click when in pick mode
     map.on('click', function(e) {
-      if (!isPickingLocation) return;
+      if (!isPicking) return;
 
       pickedLat = e.latlng.lat;
       pickedLng = e.latlng.lng;
 
-      // Remove old temp marker if exists
-      if (tempMarker) {
-        map.removeLayer(tempMarker);
-      }
-
-      // Add new temporary marker
+      if (tempMarker) map.removeLayer(tempMarker);
       tempMarker = L.marker([pickedLat, pickedLng]).addTo(map);
 
-      // Exit pick mode and reopen form
-      isPickingLocation = false;
+      isPicking = false;
       pickBanner.style.display = 'none';
       openBtn.style.display = 'block';
-      locationInfo.style.display = 'block';
+      locationSet.style.display = 'block';
       modal.classList.add('open');
     });
 
-    function resetPickedLocation() {
+    function resetLocation() {
       pickedLat = null;
       pickedLng = null;
       if (tempMarker) {
         map.removeLayer(tempMarker);
         tempMarker = null;
       }
-      locationInfo.style.display = 'none';
-      isPickingLocation = false;
+      locationSet.style.display = 'none';
+      isPicking = false;
       pickBanner.style.display = 'none';
       openBtn.style.display = 'block';
     }
 
-    // Submit report
-    submitBtn.addEventListener('click', async () => {
+    submitBtn.onclick = async function() {
       const photoInput = document.getElementById('photo');
       const company = document.getElementById('company').value.trim();
       const notes = document.getElementById('notes').value.trim();
@@ -329,35 +281,81 @@
         return;
       }
 
-      statusMsg.textContent = 'Preparing...';
-      statusMsg.className = 'status';
       statusMsg.style.display = 'block';
+      statusMsg.className = 'status';
       submitBtn.disabled = true;
 
-      // Decide which location to use
-      let finalLat, finalLng;
-
-      if (pickedLat !== null && pickedLng !== null) {
-        // User pinned a location
-        finalLat = pickedLat;
-        finalLng = pickedLng;
-        continueSubmit(finalLat, finalLng);
+      // Use pinned location or GPS
+      if (pickedLat !== null) {
+        await doSubmit(pickedLat, pickedLng);
       } else {
-        // Fall back to current GPS
         statusMsg.textContent = 'Getting your location...';
-
         if (!navigator.geolocation) {
-          statusMsg.textContent = 'Please choose a location on the map (GPS not available).';
+          statusMsg.textContent = 'Please choose location on the map.';
           statusMsg.className = 'status error';
           submitBtn.disabled = false;
           return;
         }
-
         navigator.geolocation.getCurrentPosition(
-          (position) => {
-            continueSubmit(position.coords.latitude, position.coords.longitude);
+          function(pos) {
+            doSubmit(pos.coords.latitude, pos.coords.longitude);
           },
-          (err) => {
-            statusMsg.textContent = 'Could not get location. Please use “Choose location on map”.';
+          function() {
+            statusMsg.textContent = 'Location failed. Please pin on the map.';
             statusMsg.className = 'status error';
-            submitBtn.disabled = 
+            submitBtn.disabled = false;
+          },
+          { enableHighAccuracy: true, timeout: 12000 }
+        );
+      }
+
+      async function doSubmit(lat, lng) {
+        try {
+          statusMsg.textContent = 'Uploading photo...';
+          const file = photoInput.files[0];
+          const fileName = Date.now() + '-' + file.name.replace(/[^a-zA-Z0-9.]/g, '_');
+
+          const { error: upErr } = await supabaseClient.storage
+            .from('posters')
+            .upload(fileName, file);
+          if (upErr) throw upErr;
+
+          const { data: urlData } = supabaseClient.storage
+            .from('posters')
+            .getPublicUrl(fileName);
+
+          statusMsg.textContent = 'Saving report...';
+          const { error: insErr } = await supabaseClient
+            .from('reports')
+            .insert({
+              latitude: lat,
+              longitude: lng,
+              photo_url: urlData.publicUrl,
+              company_name: company || null,
+              notes: notes || null,
+              status: 'pending'
+            });
+          if (insErr) throw insErr;
+
+          statusMsg.textContent = 'Report submitted successfully!';
+          photoInput.value = '';
+          document.getElementById('company').value = '';
+          document.getElementById('notes').value = '';
+          resetLocation();
+
+          setTimeout(function() {
+            modal.classList.remove('open');
+            submitBtn.disabled = false;
+          }, 1600);
+
+        } catch (err) {
+          console.error(err);
+          statusMsg.textContent = 'Error: ' + (err.message || 'Failed');
+          statusMsg.className = 'status error';
+          submitBtn.disabled = false;
+        }
+      }
+    };
+  </script>
+</body>
+</html>
