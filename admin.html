@@ -14,7 +14,7 @@
       color: #111;
     }
     .container {
-      max-width: 700px;
+      max-width: 720px;
       margin: 0 auto;
     }
     h1 {
@@ -75,6 +75,16 @@
       margin: 10px 0;
       display: block;
     }
+    .flag-badge {
+      display: inline-block;
+      margin-bottom: 8px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 12px;
+      font-weight: 600;
+    }
     .meta {
       font-size: 13px;
       color: #6b7280;
@@ -110,6 +120,7 @@
     }
     .tabs {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       margin-bottom: 16px;
       border-bottom: 1px solid #d1d5db;
@@ -129,7 +140,7 @@
 <body>
   <div class="container">
     <h1>Pole Monitor Admin</h1>
-    <div class="subtitle">Moderate pending poster reports and view sponsor inquiries</div>
+    <div class="subtitle">Moderate poster reports and view community sponsor inquiries</div>
 
     <div class="login-box" id="loginBox">
       <label for="email">Admin email</label>
@@ -150,12 +161,13 @@
       </div>
 
       <div class="tabs">
-        <button class="tab-btn active" id="tabReports">Pending Reports</button>
-        <button class="tab-btn" id="tabSponsors">Sponsor Inquiries</button>
+        <button class="tab-btn active" id="tabPending">Pending</button>
+        <button class="tab-btn" id="tabOpen">Open</button>
+        <button class="tab-btn" id="tabRemoved">Removed</button>
+        <button class="tab-btn" id="tabSponsors">Sponsors</button>
       </div>
 
-      <div id="reportsList"></div>
-      <div id="sponsorsList" class="hidden"></div>
+      <div id="listContainer"></div>
     </div>
   </div>
 
@@ -170,12 +182,15 @@
     const loginBtn = document.getElementById('loginBtn');
     const emailInput = document.getElementById('email');
     const passwordInput = document.getElementById('password');
+    const listContainer = document.getElementById('listContainer');
 
-    const tabReports = document.getElementById('tabReports');
-    const tabSponsors = document.getElementById('tabSponsors');
-    const reportsList = document.getElementById('reportsList');
-    const sponsorsList = document.getElementById('sponsorsList');
-    let activeTab = 'reports';
+    const tabs = {
+      pending: document.getElementById('tabPending'),
+      open: document.getElementById('tabOpen'),
+      removed: document.getElementById('tabRemoved'),
+      sponsors: document.getElementById('tabSponsors')
+    };
+    let activeTab = 'pending';
 
     function showAdmin() {
       loginBox.classList.add('hidden');
@@ -246,29 +261,32 @@
 
     function switchTab(tab) {
       activeTab = tab;
-      if (tab === 'reports') {
-        tabReports.classList.add('active');
-        tabSponsors.classList.remove('active');
-        reportsList.classList.remove('hidden');
-        sponsorsList.classList.add('hidden');
-        loadPending();
-      } else {
-        tabSponsors.classList.add('active');
-        tabReports.classList.remove('active');
-        sponsorsList.classList.remove('hidden');
-        reportsList.classList.add('hidden');
-        loadSponsors();
-      }
+      Object.keys(tabs).forEach(function(key) {
+        tabs[key].classList.toggle('active', key === tab);
+      });
+      loadActiveTab();
     }
 
     function loadActiveTab() {
-      if (activeTab === 'reports') loadPending();
-      else loadSponsors();
+      if (activeTab === 'sponsors') {
+        loadSponsors();
+      } else {
+        loadReports(activeTab);
+      }
     }
 
-    tabReports.onclick = function() { switchTab('reports'); };
-    tabSponsors.onclick = function() { switchTab('sponsors'); };
+    Object.keys(tabs).forEach(function(key) {
+      tabs[key].onclick = function() { switchTab(key); };
+    });
     document.getElementById('refreshBtn').onclick = loadActiveTab;
+
+    function showEmpty(message) {
+      listContainer.textContent = '';
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = message;
+      listContainer.appendChild(empty);
+    }
 
     function addMetaRow(parent, label, value, href) {
       const row = document.createElement('div');
@@ -287,48 +305,63 @@
       parent.appendChild(row);
     }
 
-    // --- PENDING REPORTS ---
-    async function loadPending() {
-      reportsList.textContent = '';
-      const loading = document.createElement('div');
-      loading.className = 'empty';
-      loading.textContent = 'Loading...';
-      reportsList.appendChild(loading);
+    function getEmptyMessage(tab) {
+      if (tab === 'pending') return 'No pending reports 🎉';
+      if (tab === 'open') return 'No active open reports.';
+      if (tab === 'removed') return 'No removed reports yet.';
+      return 'No sponsor inquiries yet.';
+    }
 
-      const { data, error } = await supabaseClient
+    // --- REPORTS (Pending / Open / Removed) ---
+    async function loadReports(statusFilter) {
+      showEmpty('Loading...');
+
+      let query = supabaseClient
         .from('reports')
         .select('*')
-        .eq('status', 'pending')
-        .order('created_at', { ascending: false });
+        .eq('status', statusFilter);
 
-      reportsList.textContent = '';
+      if (statusFilter === 'open') {
+        query = query
+          .order('removal_flag_count', { ascending: false })
+          .order('created_at', { ascending: false });
+      } else {
+        query = query.order('created_at', { ascending: false });
+      }
+
+      const { data, error } = await query;
 
       if (error) {
         if (handleAuthError(error)) return;
-        const errDiv = document.createElement('div');
-        errDiv.className = 'empty';
-        errDiv.textContent = 'Error loading reports: ' + error.message;
-        reportsList.appendChild(errDiv);
+        showEmpty('Error loading reports: ' + error.message);
         return;
       }
 
       if (!data || data.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'empty';
-        empty.textContent = 'No pending reports 🎉';
-        reportsList.appendChild(empty);
+        showEmpty(getEmptyMessage(statusFilter));
         return;
       }
+
+      listContainer.textContent = '';
 
       data.forEach(function(report) {
         const card = document.createElement('div');
         card.className = 'report-card';
         card.id = 'report-' + report.id;
 
+        if (statusFilter === 'open' && report.removal_flag_count > 0) {
+          const badge = document.createElement('div');
+          badge.className = 'flag-badge';
+          badge.textContent = '🚩 ' + report.removal_flag_count +
+            (report.removal_flag_count === 1 ? ' user flagged as removed' : ' users flagged as removed');
+          card.appendChild(badge);
+        }
+
         if (report.photo_url) {
           const img = document.createElement('img');
           img.src = report.photo_url;
           img.alt = 'Poster';
+          img.loading = 'lazy';
           card.appendChild(img);
         }
 
@@ -338,32 +371,46 @@
         addMetaRow(card, 'Company', report.company_name || '—');
         addMetaRow(card, 'Notes', report.notes || '—');
         addMetaRow(card, 'Location', latText + ', ' + lngText);
+        if (report.removal_flag_count > 0 && statusFilter !== 'open') {
+          addMetaRow(card, 'Removal flags', String(report.removal_flag_count));
+        }
         addMetaRow(card, 'Submitted', new Date(report.created_at).toLocaleString());
 
         const actions = document.createElement('div');
         actions.className = 'actions';
 
-        const approveBtn = document.createElement('button');
-        approveBtn.className = 'btn-approve';
-        approveBtn.textContent = 'Approve';
-        approveBtn.onclick = function() { updateStatus(report.id, 'open', approveBtn, 'Approve'); };
+        if (statusFilter === 'pending') {
+          const approveBtn = document.createElement('button');
+          approveBtn.className = 'btn-approve';
+          approveBtn.textContent = 'Approve';
+          approveBtn.onclick = function() { updateStatus(report.id, 'open', approveBtn, 'Approve'); };
+          actions.appendChild(approveBtn);
+        }
 
-        const rejectBtn = document.createElement('button');
-        rejectBtn.className = 'btn-reject';
-        rejectBtn.textContent = 'Mark Removed';
-        rejectBtn.onclick = function() { updateStatus(report.id, 'removed', rejectBtn, 'Mark Removed'); };
+        if (statusFilter === 'pending' || statusFilter === 'open') {
+          const removedBtn = document.createElement('button');
+          removedBtn.className = 'btn-reject';
+          removedBtn.textContent = 'Mark Removed';
+          removedBtn.onclick = function() { updateStatus(report.id, 'removed', removedBtn, 'Mark Removed'); };
+          actions.appendChild(removedBtn);
+        }
+
+        if (statusFilter === 'removed') {
+          const reopenBtn = document.createElement('button');
+          reopenBtn.className = 'btn-approve';
+          reopenBtn.textContent = 'Re-open';
+          reopenBtn.onclick = function() { updateStatus(report.id, 'open', reopenBtn, 'Re-open'); };
+          actions.appendChild(reopenBtn);
+        }
 
         const deleteBtn = document.createElement('button');
         deleteBtn.className = 'btn-delete';
         deleteBtn.textContent = 'Delete';
         deleteBtn.onclick = function() { deleteReport(report.id, report.photo_url || '', deleteBtn); };
-
-        actions.appendChild(approveBtn);
-        actions.appendChild(rejectBtn);
         actions.appendChild(deleteBtn);
-        card.appendChild(actions);
 
-        reportsList.appendChild(card);
+        card.appendChild(actions);
+        listContainer.appendChild(card);
       });
     }
 
@@ -383,7 +430,7 @@
         btn.textContent = defaultLabel;
         return;
       }
-      removeCard('report-' + id, reportsList, 'No pending reports 🎉');
+      removeCard('report-' + id);
     }
 
     async function deleteReport(id, photoUrl, btn) {
@@ -415,40 +462,30 @@
         btn.textContent = 'Delete';
         return;
       }
-      removeCard('report-' + id, reportsList, 'No pending reports 🎉');
+      removeCard('report-' + id);
     }
 
     // --- SPONSOR INQUIRIES ---
     async function loadSponsors() {
-      sponsorsList.textContent = '';
-      const loading = document.createElement('div');
-      loading.className = 'empty';
-      loading.textContent = 'Loading...';
-      sponsorsList.appendChild(loading);
+      showEmpty('Loading...');
 
       const { data, error } = await supabaseClient
         .from('sponsors')
         .select('*')
         .order('created_at', { ascending: false });
 
-      sponsorsList.textContent = '';
-
       if (error) {
         if (handleAuthError(error)) return;
-        const errDiv = document.createElement('div');
-        errDiv.className = 'empty';
-        errDiv.textContent = 'Error loading inquiries: ' + error.message;
-        sponsorsList.appendChild(errDiv);
+        showEmpty('Error loading inquiries: ' + error.message);
         return;
       }
 
       if (!data || data.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'empty';
-        empty.textContent = 'No sponsor inquiries yet.';
-        sponsorsList.appendChild(empty);
+        showEmpty(getEmptyMessage('sponsors'));
         return;
       }
+
+      listContainer.textContent = '';
 
       data.forEach(function(sponsor) {
         const card = document.createElement('div');
@@ -480,8 +517,7 @@
 
         actions.appendChild(deleteBtn);
         card.appendChild(actions);
-
-        sponsorsList.appendChild(card);
+        listContainer.appendChild(card);
       });
     }
 
@@ -503,18 +539,15 @@
         btn.textContent = 'Delete';
         return;
       }
-      removeCard('sponsor-' + id, sponsorsList, 'No sponsor inquiries yet.');
+      removeCard('sponsor-' + id);
     }
 
-    function removeCard(cardId, listEl, emptyMessage) {
+    function removeCard(cardId) {
       const card = document.getElementById(cardId);
       if (card) card.remove();
 
-      if (listEl.children.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'empty';
-        empty.textContent = emptyMessage;
-        listEl.appendChild(empty);
+      if (listContainer.children.length === 0) {
+        showEmpty(getEmptyMessage(activeTab));
       }
     }
   </script>
