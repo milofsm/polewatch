@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <title>PoleWatch</title>
+  <title>Pole Monitor</title>
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
@@ -394,7 +394,7 @@
 </head>
 <body>
 
-  <div class="header">PoleWatch</div>
+  <div class="header">Pole Monitor</div>
 
   <!-- Top-right nested menu -->
   <div class="top-right" id="menuContainer">
@@ -444,8 +444,8 @@
   <div class="sheet-overlay" id="sheetOverlay"></div>
   <div class="sheet" id="aboutSheet">
     <div class="sheet-handle"></div>
-    <h2>About PoleWatch</h2>
-    <p>PoleWatch is a community map that records posters and signs attached to power/telegraph poles in the Sutherland Shire.</p>
+    <h2>About Pole Monitor</h2>
+    <p>Pole Monitor is a community map that records posters and signs attached to power/telegraph poles in the Sutherland Shire.</p>
     <p>The goal is to help the community and local businesses keep track of where posters have been placed so they can be removed when no longer needed.</p>
 
     <div class="disclaimer">
@@ -463,7 +463,7 @@
     <div style="margin-top:16px;padding-top:14px;border-top:1px solid #e2e8f0;text-align:center;">
       <button type="button" id="openSponsorBtn"
          style="background:none;border:none;padding:4px 8px;font-size:13px;color:#2563eb;text-decoration:underline;cursor:pointer;font-family:inherit;">
-        Support PoleWatch — Become a Shire Community Sponsor
+        Support Pole Monitor — Become a Shire Community Sponsor
       </button>
     </div>
 
@@ -501,7 +501,7 @@
     <div class="modal-content">
       <h2>Become a Community Sponsor</h2>
       <p style="font-size:13px;color:#4b5563;margin:0 0 12px 0;">
-        Interested in supporting PoleWatch and featuring your local business? Leave your details below and we'll be in touch.
+        Interested in supporting Pole Monitor and featuring your local business? Leave your details below and we'll be in touch.
       </p>
 
       <label for="sponsorBusiness">Business / Organisation name *</label>
@@ -749,14 +749,14 @@
     function closeSheet() {
       sheetOverlay.classList.remove('open');
       aboutSheet.classList.remove('open');
-      localStorage.setItem('polewatch_disclaimer_seen', 'true');
+      localStorage.setItem('polemonitor_disclaimer_seen', 'true');
     }
 
     document.getElementById('infoBtn').onclick = openSheet;
     document.getElementById('closeSheet').onclick = closeSheet;
     sheetOverlay.onclick = closeSheet;
 
-    if (!localStorage.getItem('polewatch_disclaimer_seen')) {
+    if (!localStorage.getItem('polemonitor_disclaimer_seen')) {
       setTimeout(openSheet, 600);
     }
 
@@ -764,9 +764,9 @@
     document.getElementById('shareBtn').onclick = async function() {
       closeMenu();
       const shareData = {
-        title: 'PoleWatch',
+        title: 'Pole Monitor',
         text: 'Community map of posters on power poles in the Sutherland Shire',
-        url: 'https://polewatch.vercel.app/'
+        url: 'https://polemonitor.au/'
       };
 
       if (navigator.share) {
@@ -781,7 +781,7 @@
     };
 
     function copyLink() {
-      const url = 'https://polewatch.vercel.app/';
+      const url = 'https://polemonitor.au/';
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(url)
           .then(function() { showToast('Link copied to clipboard'); })
